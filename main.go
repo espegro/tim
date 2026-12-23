@@ -23,6 +23,7 @@ func poll[T any](interval time.Duration, read func() T) <-chan T {
 }
 
 func main() {
+	localClock := flag.Bool("local", false, "show local time on the main clock")
 	once := flag.Bool("once", false, "print a single snapshot")
 	geo := flag.Bool("position", false, "open Position or include coordinates in a snapshot")
 	color := flag.String("color", "auto", "auto, truecolor, 256, 16 or none")
@@ -112,6 +113,7 @@ func main() {
 	}
 	m := model{colors: *color, stats: openStats(dir, started)}
 	m.themeIndex = selected
+	m.localClock = *localClock
 	defer m.stats.close()
 	if *statsTab {
 		m.tab = 5

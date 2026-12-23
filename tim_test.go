@@ -284,3 +284,26 @@ func TestThemes(t *testing.T) {
 		}
 	}
 }
+
+func TestClockZone(t *testing.T) {
+	now := time.Date(2024, 1, 1, 0, 15, 0, 0, time.FixedZone("CET", 3600))
+	m := model{colors: "none"}
+	utc := m.view(now, 96, 24, 0, false)
+	if !strings.Contains(utc, "2023-12-31   23:15:00 UTC     00:15:00 CET") || !strings.Contains(utc, "ISO 2023-W52") {
+		t.Fatal(utc)
+	}
+	m.press("L")
+	frame := m.view(now, 96, 24, 0, true)
+	for _, want := range []string{bigClock("00:15:00", 0), "CET   00:15:00", "2024-01-01", "UTC   23:15:00", "Week 01   Day 001", "ISO 2024-W01"} {
+		if !strings.Contains(frame, want) {
+			t.Fatalf("missing %q in %s", want, frame)
+		}
+	}
+	if got := m.view(now, 72, 21, 0, false); !strings.Contains(got, "2024-01-01   00:15:00 CET     23:15:00 UTC") {
+		t.Fatal(got)
+	}
+	m.press("l")
+	if m.view(now, 96, 24, 0, false) != utc {
+		t.Fatal("did not return to UTC")
+	}
+}

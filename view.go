@@ -111,8 +111,12 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 		}
 		lines = append(lines, s)
 	}
+	primary, secondary := now.UTC(), now
+	if m.localClock {
+		primary, secondary = secondary, primary
+	}
 	if w < 72 || h < 21 {
-		add(cyan, now.UTC().Format("15:04:05 UTC"))
+		add(cyan, primary.Format("15:04:05 MST"))
 		add(warn, "Minimum 72 × 21  ·  q quit")
 	} else {
 		n, p := m.ntp, m.ptp
@@ -130,19 +134,18 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 			title = fit(title, w-13) + " t: " + themes[m.themeIndex].name
 		}
 		add(bar, title)
-		utc := now.UTC()
-		weekYear, week := utc.ISOWeek()
+		weekYear, week := primary.ISOWeek()
 		var tx unix.Timex
 		tai := "TAI − UTC  —"
 		if _, err := unix.Adjtimex(&tx); err == nil {
 			tai = fmt.Sprintf("TAI − UTC  %d s", tx.Tai)
 		}
 		if !m.help && ansi && h >= 24 && page == 0 {
-			for i, right := range []string{"UTC   " + utc.Format("15:04:05"), utc.Format("2006-01-02"), "", now.Format("MST   15:04:05"), fmt.Sprintf("Week %02d   Day %03d", week, utc.YearDay())} {
-				add(blue, "  "+bigClock(utc.Format("15:04:05"), i)+"   "+right)
+			for i, right := range []string{primary.Format("MST   15:04:05"), primary.Format("2006-01-02"), "", secondary.Format("MST   15:04:05"), fmt.Sprintf("Week %02d   Day %03d", week, primary.YearDay())} {
+				add(blue, "  "+bigClock(primary.Format("15:04:05"), i)+"   "+right)
 			}
 		} else {
-			add(cyan, "  "+utc.Format("2006-01-02   15:04:05 UTC")+"     "+now.Format("15:04:05 MST"))
+			add(cyan, "  "+primary.Format("2006-01-02   15:04:05 MST")+"     "+secondary.Format("15:04:05 MST"))
 		}
 		add(dim, fmt.Sprintf("  Unix %d    %s    ISO %d-W%02d", now.Unix(), tai, weekYear, week))
 		pair := func(c, l, r string) { add(c, "  "+fit(l, w/2-3)+"│  "+r) }

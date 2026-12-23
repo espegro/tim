@@ -33,7 +33,11 @@ CGO_ENABLED=0 go build -o tim .
 
 To run over SSH, use `ssh -t user@host '~/tim/tim'` with your username
 and host. Use a UTF-8 terminal of at least 72 × 21 characters.
-The large UTC clock appears at 24 rows.
+The large clock appears at 24 rows and defaults to UTC. Press `L` to swap
+UTC and local time, or start with `./tim --local`. The date, ISO week and
+day of year follow the main clock. Local time uses the time zone of the
+machine running TIM, including daylight saving changes. To use Oslo time
+on a UTC host, run `TZ=Europe/Oslo ./tim --local`.
 
 | Key | Action |
 | --- | --- |
@@ -48,6 +52,7 @@ The large UTC clock appears at 24 rows.
 | + / - / 0 | Zoom in, zoom out or reset map scale |
 | ← / → or Shift+Tab / Tab | Previous / next tab |
 | Space | Next tab |
+| L | Swap UTC and local time on the main clock |
 | t / T | Next / previous color theme |
 | ↑ / ↓, k / j or PgUp / PgDn | Previous / next satellite page on Signals, change the range on Statistics, otherwise previous / next tab |
 | Home / End | First / last satellite page |
