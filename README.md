@@ -1,5 +1,20 @@
 # TIM
 
+TIM is a standalone Linux terminal monitor for GNSS, PPS, Chrony and PTP.
+These screenshots show live measurements from a Raspberry Pi 5 running as
+a stratum 1 time server.
+
+![TIM overview with UTC clock, PPS offsets, GNSS fix, PTP status and Chrony sources](docs/overview.png)
+
+<details>
+<summary>View satellite signals, RF interference and PPS stability</summary>
+
+![TIM Signals tab with satellite strength bars, receiver jamming status and PPS jitter](docs/signals.png)
+
+</details>
+
+## Quick start
+
 Run `~/tim/tim` on pi5 as espen, or connect with
 `ssh -t espen@pi5.local '~/tim/tim'`. Use a UTF-8 terminal of at least
 72 × 21 characters. The large UTC clock appears at 24 rows.
