@@ -1,23 +1,39 @@
-# TIM
+# TIM — TIme Managment
 
 TIM is a standalone Linux terminal monitor for GNSS, PPS, Chrony and PTP.
-These screenshots show live measurements from a Raspberry Pi 5 running as
-a stratum 1 time server.
+Check which clock source is active, follow PPS jitter and see how satellite
+reception changes over time. These screenshots show live measurements from
+a Raspberry Pi 5 running as a stratum 1 time server.
 
 ![TIM overview with UTC clock, PPS offsets, GNSS fix, PTP status and Chrony sources](docs/overview.png)
 
-<details>
-<summary>View satellite signals, RF interference and PPS stability</summary>
+## Screenshots
 
-![TIM Signals tab with satellite strength bars, receiver jamming status and PPS jitter](docs/signals.png)
+Select a screenshot to see it at full size. Press `t` in TIM to cycle through the themes.
 
-</details>
+| Overview · Amber | Sources · Dusk |
+| --- | --- |
+| [![UTC clock and timing status in Amber](docs/overview-amber.png)](docs/overview-amber.png) | [![Chrony source selection and offsets in Dusk](docs/sources-dusk.png)](docs/sources-dusk.png) |
+| **Signals · Classic** | **Position · Amber** |
+| [![Satellite signal strength, RF interference and PPS jitter](docs/signals.png)](docs/signals.png) | [![GNSS coordinates, altitude and error estimates](docs/position-amber.png)](docs/position-amber.png) |
+| **Map · Aurora** | **Statistics · Dusk** |
+| [![Local map centered on the GPS fix](docs/map-aurora.png)](docs/map-aurora.png) | [![Position scatter, clock stability and PPS statistics](docs/stats-dusk.png)](docs/stats-dusk.png) |
 
 ## Quick start
 
-Run `~/tim/tim` on pi5 as espen, or connect with
-`ssh -t espen@pi5.local '~/tim/tim'`. Use a UTF-8 terminal of at least
-72 × 21 characters. The large UTC clock appears at 24 rows.
+On Linux with Go 1.19 or newer, build and run TIM on the machine that
+provides the timing data.
+
+```sh
+git clone https://github.com/espegro/tim.git
+cd tim
+CGO_ENABLED=0 go build -o tim .
+./tim
+```
+
+To run over SSH, use `ssh -t user@host '~/tim/tim'` with your username
+and host. Use a UTF-8 terminal of at least 72 × 21 characters.
+The large UTC clock appears at 24 rows.
 
 | Key | Action |
 | --- | --- |
@@ -161,7 +177,7 @@ snapshots stay consistent across themes.
 TIM checks TERM, COLORTERM and NO_COLOR. Use `-color truecolor`,
 `-color 256`, `-color 16` or `-color none` to override automatic detection.
 If the local terminal supports truecolor but SSH only forwards TERM, use
-`ssh -t espen@pi5.local '~/tim/tim -map -color truecolor'`.
+`ssh -t user@host '~/tim/tim -map -color truecolor'`.
 Plain-text snapshots use monochrome output.
 
 ## Position
