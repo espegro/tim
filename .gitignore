@@ -1,0 +1,10 @@
+/tim
+/tim.new
+/tim-arm64
+*.test
+*.prof
+coverage.out
+*.jsonl
+*.pbf
+*.gpkg
+.env

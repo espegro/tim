@@ -1,0 +1,266 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+const (
+	white = "97"
+	dim   = "37"
+	cyan  = "1;96"
+	green = "1;92"
+	warn  = "1;93"
+	bar   = "1;30;106"
+)
+
+var host, _ = os.Hostname()
+var digits = [][5]string{
+	{"█▀█", "█ █", "█ █", "█ █", "█▄█"},
+	{" ▄█", "  █", "  █", "  █", "  █"},
+	{"▀▀█", "  █", "█▀▀", "█  ", "█▄▄"},
+	{"▀▀█", "  █", " ▀█", "  █", "▄▄█"},
+	{"█ █", "█ █", "▀▀█", "  █", "  █"},
+	{"█▀▀", "█  ", "▀▀█", "  █", "▄▄█"},
+	{"█▀▀", "█  ", "█▀█", "█ █", "█▄█"},
+	{"▀▀█", "  █", "  █", "  █", "  █"},
+	{"█▀█", "█ █", "█▀█", "█ █", "█▄█"},
+	{"█▀█", "█ █", "▀▀█", "  █", "▄▄█"},
+	{"   ", " ▄ ", "   ", " ▀ ", "   "},
+}
+
+func bigClock(s string, row int) string {
+	var b strings.Builder
+	for _, r := range s {
+		b.WriteString(digits[r-'0'][row])
+		b.WriteByte(' ')
+	}
+	return b.String()
+}
+
+func fit(s string, w int) string {
+	r := []rune(s)
+	if len(r) > w {
+		return string(r[:w])
+	}
+	return s + strings.Repeat(" ", w-len(r))
+}
+
+func duration(x float64) string {
+	return time.Duration(math.Round(x * 1e9)).String()
+}
+
+func spark(a []int64, width int) string {
+	if len(a) > width {
+		a = a[len(a)-width:]
+	}
+	var peak int64 = 1
+	for _, v := range a {
+		if v < 0 {
+			v = -v
+		}
+		if v > peak {
+			peak = v
+		}
+	}
+	var b strings.Builder
+	for _, v := range a {
+		b.WriteRune([]rune("▁▂▃▄▅▆▇█")[int(3.5+3.5*float64(v)/float64(peak)+0.5)])
+	}
+	return b.String()
+}
+
+// The first two columns of chronyc sources are mode and selection state.
+func sourceColor(row string) string {
+	if len(row) < 2 || !strings.ContainsRune("#^=", rune(row[0])) {
+		return dim
+	}
+	switch row[1] {
+	case '*':
+		return green
+	case '+':
+		return cyan
+	case '-':
+		return blue
+	case 'x':
+		return red
+	case '?', '~':
+		return warn
+	}
+	return dim
+}
+
+func (m model) view(now time.Time, w, h, page int, ansi bool) string {
+	w = smaller(w, 124)
+	var lines []string
+	reset := "\033[0m"
+	if m.colors == "none" {
+		reset = ""
+	}
+	add := func(color, s string) {
+		s = fit(s, w)
+		if ansi {
+			s = paint(m.colors, color) + s + reset + "\033[K"
+		} else {
+			s = strings.TrimRight(s, " ")
+		}
+		lines = append(lines, s)
+	}
+	if w < 72 || h < 21 {
+		add(cyan, now.UTC().Format("15:04:05 UTC"))
+		add(warn, "Minimum 72 × 21  ·  q quit")
+	} else {
+		n, p := m.ntp, m.ptp
+		pulse := now.Sub(m.pulseAt) < 3*time.Second
+		status := "CHRONY UNAVAILABLE"
+		color := warn
+		if m.ok {
+			status = fmt.Sprintf("%s  /  STRATUM %s  /  %s", n.ref, n.level, n.leap)
+			if n.level != "0" && n.leap == "Normal" && pulse && n.ref == "PPS" {
+				color = green
+			}
+		}
+		add(bar, "  TIM   /   "+host+"     "+status)
+		utc := now.UTC()
+		weekYear, week := utc.ISOWeek()
+		var tx unix.Timex
+		tai := "TAI − UTC  —"
+		if _, err := unix.Adjtimex(&tx); err == nil {
+			tai = fmt.Sprintf("TAI − UTC  %d s", tx.Tai)
+		}
+		if !m.help && ansi && h >= 24 && page == 0 {
+			for i, right := range []string{"UTC   " + utc.Format("15:04:05"), utc.Format("2006-01-02"), "", now.Format("MST   15:04:05"), fmt.Sprintf("Week %02d   Day %03d", week, utc.YearDay())} {
+				add(blue, "  "+bigClock(utc.Format("15:04:05"), i)+"   "+right)
+			}
+		} else {
+			add(cyan, "  "+utc.Format("2006-01-02   15:04:05 UTC")+"     "+now.Format("15:04:05 MST"))
+		}
+		add(dim, fmt.Sprintf("  Unix %d    %s    ISO %d-W%02d", now.Unix(), tai, weekYear, week))
+		pair := func(c, l, r string) { add(c, "  "+fit(l, w/2-3)+"│  "+r) }
+		if m.help {
+			showHelp(add)
+		} else if page == 5 {
+			m.showStatistics(now, add, pair)
+		} else if page == 4 {
+			mode := m.colors
+			if !ansi {
+				mode = "none"
+			}
+			for _, line := range m.mapLines(now, w, h-4, mode) {
+				if ansi {
+					line += reset + "\033[K"
+				}
+				lines = append(lines, line)
+			}
+		} else if page == 3 {
+			m.showPosition(now, w, add, pair)
+		} else if page == 2 {
+			m.signals(now, w, h, add, pair)
+		} else if page == 1 {
+			add(cyan, "  CHRONY   /   chronyc -n sources")
+			if m.sources == "" {
+				add(warn, "  No source data")
+			}
+			for _, row := range strings.Split(m.sources, "\n") {
+				add(sourceColor(row), row)
+			}
+			add(dim, "  * selected  + combined  - unused  x false  ? unusable  ~ unstable")
+			add(dim, "  # local reference   ^ NTP server   = peer   Reach in octal")
+		} else {
+			pair(cyan, "NTP  /  CHRONY", "GNSS  /  GPSD")
+			left, right := make([]string, 6), make([]string, 6)
+			if m.ok {
+				left = []string{
+					"NTP − system  " + duration(n.correction),
+					"Last offset   " + duration(n.last),
+					"RMS offset    " + duration(n.rms),
+					fmt.Sprintf("Frequency     %+.3f ppm", n.freq),
+					fmt.Sprintf("Skew          %.3f ppm", n.skew),
+					"Dispersion    " + duration(n.dispersion)}
+			} else {
+				left[0] = "Waiting for chronyc"
+			}
+			right[0] = "No recent fix"
+			if now.Sub(m.fixAt) < 5*time.Second && m.fix.Mode >= 2 {
+				right[0] = fmt.Sprintf("Fix           %dD", m.fix.Mode)
+				if t, err := time.Parse(time.RFC3339Nano, m.fix.Time); err == nil {
+					right[1] = "GNSS time     " + t.UTC().Format("15:04:05 UTC")
+				}
+			}
+			if now.Sub(m.skyAt) < 6*time.Second {
+				right[2] = fmt.Sprintf("Satellites    %d / %d used", m.sky.USat, m.sky.NSat)
+				right[3] = fmt.Sprintf("HDOP / VDOP   %.2f / %.2f", m.sky.HDOP, m.sky.VDOP)
+				right[4] = fmt.Sprintf("TDOP          %.2f", m.sky.TDOP)
+			}
+			right[5] = "PPS           missing"
+			if pulse {
+				right[5] = "PPS           " + m.pulse.Device
+			}
+			for i, l := range left {
+				c := white
+				if i == 5 {
+					c = color
+				}
+				pair(c, l, right[i])
+			}
+			pair(violet, "PTP  /  ETH0", "PHC  /  PHC2SYS")
+			pair(white, "Port          "+p.role, "Service       "+p.servo)
+			if p.rms != "" {
+				pair(white, "RMS / max     "+p.rms+" / "+p.max+" ns", "Frequency     "+p.freq+" ppb")
+				pair(white, "Delay         "+p.delay+" ns", "Source        system clock")
+			} else {
+				add(warn, "  No recent PHC statistics")
+			}
+			if pulse {
+				add(cyan, fmt.Sprintf("  PPS  /  system − reference    %+d ns    ·    %d pulses", m.pulse.offset(), smaller(w-4, len(m.history))))
+				add(green, "  "+spark(m.history, w-4))
+			} else {
+				add(warn, "  PPS  /  no recent pulse from GPSD")
+			}
+			if m.ok && h >= 24 {
+				pair(dim, "Root delay      "+duration(n.delay), fmt.Sprintf("Residual      %+.3f ppm", n.residual))
+				pair(dim, "Reference time  "+n.stamp.UTC().Format("15:04:05 UTC"), fmt.Sprintf("Interval      %.1f s", n.interval))
+			}
+			if h >= 29 && m.sources != "" {
+				add(cyan, "  SOURCES  /  CHRONY")
+				for _, s := range strings.Split(m.sources, "\n") {
+					if len(lines) >= h-1 {
+						break
+					}
+					add(sourceColor(s), s)
+				}
+			}
+		}
+		for len(lines) < h-1 && ansi {
+			add(dim, "")
+		}
+		if len(lines) >= h {
+			lines = lines[:h-1]
+		}
+		if ansi {
+			tabs := []string{"1 Overview", "2 Sources", "3 Signals", "4 Position", "5 Map", "6 Stats"}
+			tabs[page] = "[" + tabs[page] + "]"
+			footer := "  " + strings.Join(tabs, " ") + "  ?  q Quit"
+			if m.help {
+				footer = "  Esc  Close help     q  Quit"
+			}
+			add(bar, footer)
+		}
+	}
+	if ansi {
+		return strings.Join(lines[:smaller(len(lines), h)], "\r\n") + "\033[J"
+	}
+	return strings.Join(lines, "\n")
+}
+
+func smaller(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
