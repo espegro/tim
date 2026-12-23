@@ -255,3 +255,32 @@ func TestSourceColors(t *testing.T) {
 		}
 	}
 }
+
+func TestThemes(t *testing.T) {
+	var m model
+	now := time.Now()
+	m.press("T")
+	if m.themeIndex != len(themes)-1 {
+		t.Fatal("previous theme")
+	}
+	m.press("t")
+	for _, mode := range []string{"16", "256", "truecolor", "none"} {
+		m.colors = mode
+		seen := map[string]bool{}
+		for _, th := range themes {
+			frame := m.view(now, 80, 24, 0, true)
+			if mode == "none" {
+				if strings.Contains(frame, "t: ") || th.paint(mode, bar) != "" {
+					t.Fatal("color disabled")
+				}
+			} else {
+				header := th.paint(mode, bar)
+				if seen[header] || !strings.Contains(frame, "t: "+th.name) || !strings.HasPrefix(frame, header) {
+					t.Fatal(mode, th.name)
+				}
+				seen[header] = true
+			}
+			m.press("t")
+		}
+	}
+}

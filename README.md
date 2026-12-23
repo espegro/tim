@@ -32,6 +32,7 @@ Run `~/tim/tim` on pi5 as espen, or connect with
 | + / - / 0 | Zoom in, zoom out or reset map scale |
 | ← / → or Shift+Tab / Tab | Previous / next tab |
 | Space | Next tab |
+| t / T | Next / previous color theme |
 | ↑ / ↓, k / j or PgUp / PgDn | Previous / next satellite page on Signals, change the range on Statistics, otherwise previous / next tab |
 | Home / End | First / last satellite page |
 | s | Switch between strongest signal first and used satellites first |
@@ -141,6 +142,21 @@ unzip it and run `python3 maps/detail.py /path/to/ostlandet.gpkg` with
 Shapely 2 and Pycairo. Only rebuilding the data needs those dependencies.
 The data includes local coverage bounds, so keep that in mind before sharing
 the binary or source tree.
+
+### Color themes
+
+Press `t` or `T` to preview themes in either direction. The title bar shows
+the active theme. Start with `~/tim/tim -theme aurora` to select one at launch.
+
+| Theme | Appearance |
+| --- | --- |
+| `classic` | Original cyan and blue on the terminal background (default) |
+| `amber` | Gold and copper on warm black |
+| `aurora` | Mint and ice blue on deep teal |
+| `dusk` | Lavender and rose on dark purple |
+
+Theme changes last for the current session. Terrain colors and plain-text
+snapshots stay consistent across themes.
 
 TIM checks TERM, COLORTERM and NO_COLOR. Use `-color truecolor`,
 `-color 256`, `-color 16` or `-color none` to override automatic detection.

@@ -102,7 +102,7 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 	}
 	cx, cy := w/2, (h-2)/2
 	header := fmt.Sprintf("  N ↑   %+.5f°  %+.5f°    ~%g km across   −/+   %s", lat, lon, span, status)
-	lines := []string{paint(mode, cyan) + fit(header, w)}
+	lines := []string{themes[m.themeIndex].paint(mode, cyan) + fit(header, w)}
 	grid := make([][]rune, h-2)
 	for y := range grid {
 		grid[y] = make([]rune, w)
@@ -229,7 +229,7 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 	if online != nil {
 		legend = "  ◉ GPS   OpenFreeMap   © OpenMapTiles   © OpenStreetMap contributors"
 	}
-	lines = append(lines, paint(mode, dim)+fit(legend, w))
+	lines = append(lines, themes[m.themeIndex].paint(mode, dim)+fit(legend, w))
 	return lines
 }
 

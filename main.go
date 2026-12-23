@@ -32,7 +32,19 @@ func main() {
 	cacheMB := flag.Int("cache-mb", 64, "maximum map cache size in MiB")
 	statsTab := flag.Bool("stats", false, "open Statistics or include statistics and coordinates in a snapshot")
 	noHistory := flag.Bool("no-history", false, "keep statistics in memory only")
+	themeName := flag.String("theme", "classic", "classic, amber, aurora or dusk")
 	flag.Parse()
+	selected := -1
+	for i, t := range themes {
+		if *themeName == t.name {
+			selected = i
+			break
+		}
+	}
+	if selected < 0 {
+		fmt.Fprintln(os.Stderr, "Unknown theme. Choose classic, amber, aurora or dusk.")
+		os.Exit(2)
+	}
 	if *cacheMB < 1 || *cacheMB > 1048576 {
 		fmt.Fprintln(os.Stderr, "-cache-mb must be between 1 and 1048576")
 		os.Exit(2)
@@ -99,6 +111,7 @@ func main() {
 		dir = ""
 	}
 	m := model{colors: *color, stats: openStats(dir, started)}
+	m.themeIndex = selected
 	defer m.stats.close()
 	if *statsTab {
 		m.tab = 5

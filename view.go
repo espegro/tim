@@ -105,7 +105,7 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 	add := func(color, s string) {
 		s = fit(s, w)
 		if ansi {
-			s = paint(m.colors, color) + s + reset + "\033[K"
+			s = themes[m.themeIndex].paint(m.colors, color) + s + reset + "\033[K"
 		} else {
 			s = strings.TrimRight(s, " ")
 		}
@@ -125,7 +125,11 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 				color = green
 			}
 		}
-		add(bar, "  TIM   /   "+host+"     "+status)
+		title := "  TIM   /   " + host + "     " + status
+		if ansi && m.colors != "none" {
+			title = fit(title, w-13) + " t: " + themes[m.themeIndex].name
+		}
+		add(bar, title)
 		utc := now.UTC()
 		weekYear, week := utc.ISOWeek()
 		var tx unix.Timex

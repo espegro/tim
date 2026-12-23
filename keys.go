@@ -52,6 +52,7 @@ func decodeKeys(raw <-chan byte, out chan<- string) {
 }
 
 type navigation struct {
+	themeIndex                int
 	period                    int
 	zoom                      int
 	tab, satPage              int
@@ -59,6 +60,14 @@ type navigation struct {
 }
 
 func (n *navigation) press(key string) {
+	if key == "t" || key == "T" {
+		step := 1
+		if key == "T" {
+			step = -1
+		}
+		n.themeIndex = (n.themeIndex + step + len(themes)) % len(themes)
+		return
+	}
 	if key == "?" || key == "h" {
 		n.help = !n.help
 		return
@@ -131,7 +140,7 @@ func showHelp(add func(string, string)) {
 		"↑  ↓              Statistics time range",
 		"←  →              Previous / next tab",
 		"Tab / Shift+Tab   Next / previous tab",
-		"Space             Next tab",
+		"Space             Next tab        t / T  Next / previous theme",
 		"+ / - / 0         Map zoom in / out / reset     d  Local map",
 		"?  h  F1          Toggle help",
 		"Esc               Close help",
