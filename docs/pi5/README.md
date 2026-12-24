@@ -78,15 +78,19 @@ rtcsync
 makestep 1 3
 leapsectz right/UTC
 
-refclock SHM 0 offset 0.176 delay 0.2 refid NMEA
+refclock SHM 0 offset 0.490 delay 0.2 refid NMEA noselect
 refclock PPS /dev/pps0 lock NMEA refid PPS poll 3
 hwtimestamp eth0
 local stratum 10
 ```
 
-- `NMEA` is the reference name for the serial time samples. The 176 ms
-  correction and 200 ms delay setting are specific to this receiver setup.
-  Recheck the serial timing if the receiver, baud rate or output changes.
+- `NMEA` names the coarse time samples from GPSD. Their observed latency
+  varies between about 180 and 810 ms. The 490 ms correction centers
+  these two ranges so both identify the same second. With the former
+  176 ms correction, late samples caused a one-second PPS error.
+  `noselect` keeps serial time out of clock selection while allowing
+  Chrony to pair it with PPS. The correction does not shift the PPS edge.
+  These settings are specific to the receiver and its message timing.
 - `lock NMEA` pairs PPS edges with serial samples to identify the second.
   `poll 3` gives Chrony an eight-second filter interval. The GPIO still
   receives one pulse per second. See the [Chrony 4.3 reference](https://chrony-project.org/doc/4.3/chrony.conf.html#refclock).
@@ -239,6 +243,14 @@ journalctl -u phc2sys-gm -n 5 --no-pager
 | Grandmaster | Expect `MASTER`, Sync interval `-2` and the quality fields above. Compare `tx_Sync` twice, ten seconds apart, for roughly 40 new messages. |
 | Client | Compare its `grandmasterIdentity` with the server's `clockIdentity` from `GET DEFAULT_DATA_SET`. Verify `SLAVE` and increasing `rx_Sync`. |
 | TIM Overview | PPS compares Linux time with the receiver. The PTP RMS and maximum compare the local PHC with Linux. Delay measures clock reads. Check client logs separately for network performance. |
+
+With this configuration, `#? NMEA` alongside `#* PPS` is expected.
+If PPS shows `+1000ms` or `-1000ms`, compare the Clock and Real columns
+of `sudo ntpshmmon -n 20` for NTP0 while the system has an independent
+time reference. Check both short and long serial delays. Keep the
+corrected timing error comfortably below half a second in both cases.
+Applying TIM's mean offset delta from just one latency range can break
+second numbering in the other.
 
 For a timing comparison, keep the same workload and measurement window.
 Exclude service restarts from steady-state results and record any loss of
