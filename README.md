@@ -7,6 +7,9 @@ a Raspberry Pi 5 running as a stratum 1 time server.
 
 ![TIM overview with UTC clock, PPS offsets, GNSS fix, PTP status and Chrony sources](docs/overview.png)
 
+See the [Raspberry Pi 5 timing setup](docs/pi5/README.md) for GNSS, GPIO PPS,
+Chrony, hardware PTP, CPU affinity and checks for each clock.
+
 ## Screenshots
 
 Select a screenshot to see it at full size. Press `t` in TIM to cycle through the themes.
