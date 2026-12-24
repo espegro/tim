@@ -256,6 +256,9 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 			if m.help {
 				footer = "  Esc  Close help     q  Quit"
 			}
+			if m.themeUnsaved || m.clockUnsaved {
+				footer = "  Could not save settings. Check config directory permissions.  q Quit"
+			}
 			add(bar, footer)
 		}
 	}

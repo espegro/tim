@@ -118,12 +118,13 @@ func watch(ch chan<- report) {
 }
 
 type model struct {
-	stats     *statistics
-	tiles     *mosaic
-	mapStatus string
-	colors    string
-	heights   []int64
-	rf        radio
+	themeUnsaved, clockUnsaved bool
+	stats                      *statistics
+	tiles                      *mosaic
+	mapStatus                  string
+	colors                     string
+	heights                    []int64
+	rf                         radio
 	navigation
 	ntp                   tracking
 	ok                    bool

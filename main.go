@@ -23,7 +23,7 @@ func poll[T any](interval time.Duration, read func() T) <-chan T {
 }
 
 func main() {
-	localClock := flag.Bool("local", false, "show local time on the main clock")
+	localClock := flag.Bool("local", savedLocalClock(), "show local time on the main clock (--local=false for UTC)")
 	once := flag.Bool("once", false, "print a single snapshot")
 	geo := flag.Bool("position", false, "open Position or include coordinates in a snapshot")
 	color := flag.String("color", "auto", "auto, truecolor, 256, 16 or none")
@@ -33,15 +33,9 @@ func main() {
 	cacheMB := flag.Int("cache-mb", 64, "maximum map cache size in MiB")
 	statsTab := flag.Bool("stats", false, "open Statistics or include statistics and coordinates in a snapshot")
 	noHistory := flag.Bool("no-history", false, "keep statistics in memory only")
-	themeName := flag.String("theme", "classic", "classic, amber, aurora or dusk")
+	themeName := flag.String("theme", savedTheme(), "classic, amber, aurora or dusk")
 	flag.Parse()
-	selected := -1
-	for i, t := range themes {
-		if *themeName == t.name {
-			selected = i
-			break
-		}
-	}
+	selected := themeIndex(*themeName)
 	if selected < 0 {
 		fmt.Fprintln(os.Stderr, "Unknown theme. Choose classic, amber, aurora or dusk.")
 		os.Exit(2)
@@ -138,7 +132,7 @@ func main() {
 			if !ok || key == "q" || key == "Q" || key == "\x03" {
 				return
 			}
-			m.press(key)
+			m.handleKey(key)
 			lastMap = time.Time{}
 		case result := <-loader.result:
 			loader.finish(&m, result)

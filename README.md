@@ -33,8 +33,10 @@ CGO_ENABLED=0 go build -o tim .
 
 To run over SSH, use `ssh -t user@host '~/tim/tim'` with your username
 and host. Use a UTF-8 terminal of at least 72 × 21 characters.
-The large clock appears at 24 rows and defaults to UTC. Press `L` to swap
-UTC and local time, or start with `./tim --local`. The date, ISO week and
+The large clock appears at 24 rows and starts in UTC on first launch. Press `L`
+to swap UTC and local time. TIM saves this choice in `~/.config/tim/clock`
+(or `$XDG_CONFIG_HOME/tim/clock`). Use `./tim --local` or `./tim --local=false`
+to override it for one session. The date, ISO week and
 day of year follow the main clock. Local time uses the time zone of the
 machine running TIM, including daylight saving changes. To use Oslo time
 on a UTC host, run `TZ=Europe/Oslo ./tim --local`.
@@ -166,8 +168,11 @@ the binary or source tree.
 
 ### Color themes
 
-Press `t` or `T` to preview themes in either direction. The title bar shows
-the active theme. Start with `~/tim/tim -theme aurora` to select one at launch.
+Press `t` or `T` to switch themes. The title bar shows
+the active theme. TIM saves each selection in `~/.config/tim/theme` (or
+`$XDG_CONFIG_HOME/tim/theme`) and restores it at startup. Use `tim --theme aurora`
+to override the saved theme for one session. Pressing `t` or `T` saves the new
+selection even when starting with an override.
 
 | Theme | Appearance |
 | --- | --- |
@@ -176,7 +181,7 @@ the active theme. Start with `~/tim/tim -theme aurora` to select one at launch.
 | `aurora` | Mint and ice blue on deep teal |
 | `dusk` | Lavender and rose on dark purple |
 
-Theme changes last for the current session. Terrain colors and plain-text
+Terrain colors and plain-text
 snapshots stay consistent across themes.
 
 TIM checks TERM, COLORTERM and NO_COLOR. Use `-color truecolor`,
