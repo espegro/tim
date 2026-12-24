@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -53,6 +54,29 @@ func fit(s string, w int) string {
 
 func duration(x float64) string {
 	return time.Duration(math.Round(x * 1e9)).String()
+}
+
+// Light travel in vacuum is a scale comparison for the measured time.
+func withLightDistance(line string, ns int64, width int) string {
+	meters := math.Abs(float64(ns)) * 299792458 / 1e9
+	var distance string
+	switch {
+	case meters == 0:
+		distance = "0 m"
+	case meters < 1:
+		distance = fmt.Sprintf("%.1f cm", meters*100)
+	case meters < 100:
+		distance = fmt.Sprintf("%.1f m", meters)
+	case meters < 1000:
+		distance = fmt.Sprintf("%.0f m", meters)
+	default:
+		distance = fmt.Sprintf("%.2f km", meters/1000)
+	}
+	extended := line + "  ·  Light ≈ " + distance
+	if len([]rune(extended)) > width {
+		return line
+	}
+	return extended
 }
 
 func spark(a []int64, width int) string {
@@ -223,12 +247,23 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 			pair(white, "Port          "+p.role, "Service       "+p.servo)
 			if p.rms != "" {
 				pair(white, "RMS / max     "+p.rms+" / "+p.max+" ns", "Frequency     "+p.freq+" ppb")
-				pair(white, "Delay         "+p.delay+" ns", "Source        system clock")
+				delay := "Delay         " + p.delay + " ns"
+				if ns, err := strconv.ParseInt(p.delay, 10, 64); err == nil {
+					width := w/2 - 3
+					if extended := withLightDistance(delay, ns, width); extended != delay {
+						delay = extended
+					} else {
+						delay = withLightDistance("Delay  "+p.delay+" ns", ns, width)
+					}
+				}
+				pair(white, delay, "Source        system clock")
 			} else {
 				add(warn, "  No recent PHC statistics")
 			}
 			if pulse {
-				add(cyan, fmt.Sprintf("  PPS  /  system − reference    %+d ns    ·    %d pulses", m.pulse.offset(), smaller(w-4, len(m.history))))
+				offset := m.pulse.offset()
+				line := fmt.Sprintf("  PPS  /  system − reference  %+d ns  ·  %d pulses", offset, smaller(w-4, len(m.history)))
+				add(cyan, withLightDistance(line, offset, w))
 				add(green, "  "+spark(m.history, w-4))
 			} else {
 				add(warn, "  PPS  /  no recent pulse from GPSD")

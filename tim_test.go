@@ -307,3 +307,25 @@ func TestClockZone(t *testing.T) {
 		t.Fatal("did not return to UTC")
 	}
 }
+
+func TestLightDistance(t *testing.T) {
+	now := time.Now()
+	m := model{pulseAt: now, ptp: ptp{rms: "18", delay: "993"}}
+	m.pulse.RealNS = 817
+	for _, w := range []int{72, 96} {
+		frame := m.view(now, w, 24, 0, false)
+		for _, want := range []string{"993 ns  ·  Light ≈ 298 m", "-817 ns", "Light ≈ 245 m", "Source        system clock"} {
+			if !strings.Contains(frame, want) {
+				t.Fatal(want, frame)
+			}
+		}
+	}
+	for ns, want := range map[int64]string{0: "0 m", 1: "30.0 cm", -18: "5.4 m", 12000: "3.60 km"} {
+		if got := withLightDistance("test", ns, 40); !strings.HasSuffix(got, want) {
+			t.Fatal(got)
+		}
+	}
+	if got := withLightDistance("993 ns", 993, 10); got != "993 ns" {
+		t.Fatal(got)
+	}
+}

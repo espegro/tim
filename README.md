@@ -283,6 +283,11 @@ alone means the role is unknown. PHC statistics compare eth0 with the system
 clock and expire after 25 seconds at the next poll. The user needs journal
 read access for these details. TIM makes no clock adjustments.
 
+On Overview, `Light ≈` shows how far light travels in vacuum during the
+PHC clock read delay or the absolute PPS offset. For example, 993 ns
+corresponds to about 298 m. This is a scale comparison only. It gives
+neither the network cable length nor the GPS position error.
+
 ## Standalone operation
 
 Only the Linux executable is needed at runtime. Copy it to a machine with
