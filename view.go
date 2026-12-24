@@ -96,7 +96,11 @@ func sourceColor(row string) string {
 }
 
 func (m model) view(now time.Time, w, h, page int, ansi bool) string {
-	w = smaller(w, 124)
+	if page == 4 && !m.help {
+		w = smaller(w, mapColumns)
+	} else {
+		w = smaller(w, 124)
+	}
 	var lines []string
 	reset := "\033[0m"
 	if m.colors == "none" {
@@ -253,6 +257,9 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 			tabs := []string{"1 Overview", "2 Sources", "3 Signals", "4 Position", "5 Map", "6 Stats"}
 			tabs[page] = "[" + tabs[page] + "]"
 			footer := "  " + strings.Join(tabs, " ") + "  ?  q Quit"
+			if page == 4 && w >= 96 {
+				footer = "  " + strings.Join(tabs, " ") + "  hjkl Pan   g GPS   ?   q Quit"
+			}
 			if m.help {
 				footer = "  Esc  Close help     q  Quit"
 			}

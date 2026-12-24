@@ -50,17 +50,20 @@ on a UTC host, run `TZ=Europe/Oslo ./tim --local`.
 | 5 | Map centered on the GPS fix |
 | 6 | Statistics and recording status |
 | ↑ / ↓ on Statistics | Select 1 hour, 24 hours, 7 days, 30 days or all history |
+| h / j / k / l on Map | Pan west / south / north / east |
+| g or Home on Map | Center on GPS and resume following the receiver |
+| n | Show or hide names on Map |
 | d | Switch to 10 km local detail on Map |
-| + / - / 0 | Zoom in, zoom out or reset map scale |
+| + / - / 0 | Zoom in, zoom out or reset map scale and follow GPS |
 | ← / → or Shift+Tab / Tab | Previous / next tab |
 | Space | Next tab |
 | L | Swap UTC and local time on the main clock |
 | t / T | Next / previous color theme |
-| ↑ / ↓, k / j or PgUp / PgDn | Previous / next satellite page on Signals, change the range on Statistics, otherwise previous / next tab |
+| ↑ / ↓, k / j or PgUp / PgDn | Previous / next satellite page on Signals, change the range on Statistics, pan vertically with k / j on Map, otherwise previous / next tab |
 | Home / End | First / last satellite page |
 | s | Switch between strongest signal first and used satellites first |
 | u | Show only satellites in use or show all satellites |
-| ? / h / F1 | Toggle help |
+| ? / F1 | Toggle help (also h outside Map) |
 | Esc | Close help |
 | q / Ctrl+C | Quit |
 
@@ -118,13 +121,48 @@ The five regional widths range from 180 to 3,600 km. Press 0 to reset to
 five seconds without a fresh position. Only explicit `-map`, `-local-map`, `-stats` or `-position`
 requests include coordinates in a snapshot.
 
+### Panning the map
+
+On Map, use Vim keys `h` (left), `j` (down), `k` (up) and `l` (right).
+Hold a key to keep moving. Each step covers 1/16 of the selected map width.
+The crosshair (┼) and header coordinates mark the center. Zooming keeps
+that point fixed. The GPS marker (◉) tracks the receiver while in view.
+Press `g` or Home to follow GPS again at the current zoom, or `0` to
+return to the 900 km view centered on GPS. Use uppercase `L` for the clock.
+
+### Terminal map rendering
+
+The map uses up to 240 columns. Widen the terminal for finer detail.
+Press `n` to hide or restore names while keeping the GPS marker. A scale
+bar appears when the header has room. At widths of 2 km or less, TIM can
+label streets from the OpenMapTiles transportation_name layer. Surface
+rail lines appear in violet where the tiles include them.
+
+- **Text** uses Unicode quadrant blocks for coastlines and terrain edges,
+  plus Braille dots for roads, railways and streams. For a truecolor terminal
+  over SSH, try `tim --local-map --color=truecolor`.
+- **Graphics** sends a PNG under the labels using the
+  [Kitty graphics protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/).
+  Each cell covers 6 × 12 image pixels. TIM selects this automatically for
+  `TERM=xterm-kitty` or `xterm-ghostty` outside tmux and screen. When SSH
+  changes TERM, use `tim --local-map --graphics=kitty` in a compatible
+  terminal. If only names appear, use `--graphics=text`.
+- Snapshots, `--color=none` and maps taller than 160 map rows use text.
+  Both renderers use the same map data and work with `--offline`.
+
+![Westminster Bridge and Waterloo station in the 1 km graphics layer](docs/map-london.png)
+
+London at 1 km across, before TIM adds terminal labels and the GPS marker.
+[OpenFreeMap](https://openfreemap.org/) · © [OpenMapTiles](https://openmaptiles.org/) ·
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
 ### Automatic maps and privacy
 
 Local zoom levels (0.5–60 km) use [OpenFreeMap](https://openfreemap.org/),
 © [OpenMapTiles](https://openmaptiles.org/) and
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 TIM requests only visible vector tiles when the map is open with a fresh
-GPS fix, or for a local map snapshot. Changes in location or zoom update
+GPS fix, or for a local map snapshot. Panning, changes in location or zoom update
 the requested tiles. Regional views (180–3,600 km) always use the bundled
 atlas. No registration or API key is needed.
 
@@ -152,8 +190,8 @@ files in `maps/` are included for normal Go builds. To regenerate them, run
 the source shapefile and GeoJSON from SatDump.
 
 Embedded local coverage is limited to the area around the station in Eastern Norway.
-Roads are yellow, rivers cyan, water blue, forest dark green and built-up areas
-purple. ▲ marks a peak. The closest levels show selected residential roads and
+Major roads are red or orange, secondary roads yellow and minor roads grey.
+Rivers are cyan, water blue and forest dark green. ▲ marks a peak. The closest levels show selected residential roads and
 approximate building footprints. Map symbols and labels are generalized for
 terminal resolution. Outside coverage, press 0 to return to the world map.
 

@@ -52,6 +52,8 @@ func decodeKeys(raw <-chan byte, out chan<- string) {
 }
 
 type navigation struct {
+	center                    *mapCenter
+	hideLabels                bool
 	themeIndex                int
 	localClock                bool
 	period                    int
@@ -60,7 +62,17 @@ type navigation struct {
 	help, strongest, usedOnly bool
 }
 
-func (n *navigation) press(key string) {
+func (n *model) press(key string) {
+	if n.tab == 4 && !n.help {
+		switch key {
+		case "h", "j", "k", "l":
+			n.panMap(key)
+			return
+		case "g", "home":
+			n.center = nil
+			return
+		}
+	}
 	if key == "l" || key == "L" {
 		n.localClock = !n.localClock
 		return
@@ -107,6 +119,10 @@ func (n *navigation) press(key string) {
 		} else {
 			n.tab = (n.tab + 5) % 6
 		}
+	case "n", "N":
+		if n.tab == 4 {
+			n.hideLabels = !n.hideLabels
+		}
 	case "+", "=":
 		if n.tab == 4 && n.zoom < len(mapSpans)-3 {
 			n.zoom++
@@ -121,6 +137,7 @@ func (n *navigation) press(key string) {
 		}
 	case "0":
 		n.zoom = 0
+		n.center = nil
 	case "home":
 		n.satPage = 0
 	case "end":
@@ -147,8 +164,9 @@ func showHelp(add func(string, string)) {
 		"Tab / Shift+Tab   Next / previous tab",
 		"Space             Next tab        L  UTC / local time (saved)",
 		"t / T             Next / previous theme (saved)",
-		"+ / - / 0         Map zoom in / out / reset     d  Local map",
-		"?  h  F1          Toggle help",
+		"+ / - / 0         Map zoom in / out / reset     d  Local   n  Names",
+		"h j k l           Map west / south / north / east    g  Follow GPS",
+		"?  F1             Toggle help (also h outside Map)",
 		"Esc               Close help",
 		"q  Ctrl+C         Quit TIM",
 	} {

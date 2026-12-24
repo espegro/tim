@@ -63,7 +63,43 @@ func isLand(lat, lon float64) bool {
 
 var mapSpans = []float64{3600, 1800, 900, 360, 180, 60, 25, 10, 5, 2, 1, .5}
 
-// Two latitude samples per terminal cell approximate a 1:2 character aspect.
+// Unicode quadrant blocks, indexed by top left, top right, bottom left, bottom right.
+var quadrants = []rune(" ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█")
+
+// A nil center follows the receiver. Panning pins a geographic point so
+// zooming, resizing and incoming fixes leave the viewport in place.
+type mapCenter struct{ lat, lon float64 }
+
+func (m model) mapPosition() (float64, float64) {
+	if m.center != nil {
+		return m.center.lat, m.center.lon
+	}
+	return *m.fix.Lat, *m.fix.Lon
+}
+
+func longitudeScale(lat float64) float64 {
+	return math.Max(.15, math.Cos(lat*math.Pi/180))
+}
+
+func (m *model) panMap(key string) {
+	if m.fix.Mode < 2 || m.fix.Lat == nil || m.fix.Lon == nil || time.Since(m.fixAt) >= 5*time.Second {
+		return
+	}
+	lat, lon := m.mapPosition()
+	step := mapSpans[m.zoom+2] / 16 / 111.2
+	switch key {
+	case "h":
+		lon -= step / longitudeScale(lat)
+	case "l":
+		lon += step / longitudeScale(lat)
+	case "j":
+		lat -= step
+	case "k":
+		lat += step
+	}
+	m.center = &mapCenter{math.Max(-90, math.Min(90, lat)), math.Remainder(lon, 360)}
+}
+
 func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 	f := m.fix
 	if now.Sub(m.fixAt) >= 5*time.Second || f.Mode < 2 || f.Lat == nil || f.Lon == nil {
@@ -73,14 +109,14 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 	if !atlas.ready {
 		return []string{"  Map data unavailable"}
 	}
-	lat, lon := *f.Lat, *f.Lon
+	lat, lon := m.mapPosition()
 	span := mapSpans[m.zoom+2]
 	if span <= 60 {
 		h = smaller(h, w/2+2)
 	}
 	dx := span / float64(w) / 111.2
 	dy := dx
-	dx /= math.Max(.15, math.Cos(lat*math.Pi/180))
+	dx /= longitudeScale(lat)
 	var detail *layer
 	var online *mosaic
 	status := ""
@@ -93,7 +129,7 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 			if detail == nil {
 				span = 180
 				dy = span / float64(w) / 111.2
-				dx = dy / math.Max(.15, math.Cos(lat*math.Pi/180))
+				dx = dy / longitudeScale(lat)
 				if status == "" {
 					status = "Built-in"
 				}
@@ -101,13 +137,35 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 		}
 	}
 	cx, cy := w/2, (h-2)/2
-	header := fmt.Sprintf("  N ↑   %+.5f°  %+.5f°    ~%g km across   −/+   %s", lat, lon, span, status)
+	if detail != nil && status == "" {
+		status = "Built-in"
+	}
+	heading := "N ↑"
+	if m.center != nil {
+		heading = "PAN  g GPS"
+	}
+	header := fmt.Sprintf("  %s  %+.5f°  %+.5f°  ~%g km across  −/+  %s", heading, lat, lon, span, status)
+
+	header = strings.TrimRight(header, " ")
+	if ruler := mapRuler(span, w); len([]rune(header+ruler))+2 <= w {
+		header = fit(header, w-len([]rune(ruler))) + ruler
+	}
 	lines := []string{themes[m.themeIndex].paint(mode, cyan) + fit(header, w)}
 	grid := make([][]rune, h-2)
 	for y := range grid {
 		grid[y] = make([]rune, w)
 	}
-	grid[cy][cx] = '◉'
+	project := func(a, b float64) (int, int) {
+		return cx + int(math.Round(math.Remainder(b-lon, 360)/dx)), cy - int(math.Round((a-lat)/(2*dy)))
+	}
+	if m.center != nil {
+		grid[cy][cx] = '┼'
+	}
+	gx, gy := project(*f.Lat, *f.Lon)
+	gpsVisible := gx >= 0 && gx < w && gy >= 0 && gy < len(grid)
+	if gpsVisible {
+		grid[gy][gx] = '◉'
+	}
 	labels := 0
 	cities := atlas.cities
 	if online != nil {
@@ -115,12 +173,18 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 	} else if detail != nil {
 		cities = detail.Places
 	}
+	if m.hideLabels {
+		cities = nil
+	}
+	seen := make(map[string]bool)
 	for _, c := range cities {
+		if c.Rank == 8 && (span > 2 || seen[c.Name]) {
+			continue
+		}
 		if (detail != nil || online != nil) && (span > 20 && c.Rank > 3 || span > 5 && c.Rank > 5) {
 			continue
 		}
-		x := cx + int(math.Round(math.Remainder(c.Lon-lon, 360)/dx))
-		y := cy - int(math.Round((c.Lat-lat)/(2*dy)))
+		x, y := project(c.Lat, c.Lon)
 		if x < 0 || x >= w || y < 0 || y >= len(grid) || (x == cx && y == cy) {
 			continue
 		}
@@ -143,6 +207,10 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 			continue
 		}
 		grid[y][x] = '•'
+		if c.Rank == 8 {
+			grid[y][x] = '·'
+			seen[c.Name] = true
+		}
 		if c.Rank == 7 {
 			grid[y][x] = '▲'
 		}
@@ -152,8 +220,13 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 			break
 		}
 	}
+	picture := m.graphic != nil && mode != "none" && len(grid) <= 160
+	if picture {
+		m.graphic.next = kittyImage(renderTerrain(w, len(grid), lat, lon, dx, dy, span, detail, online), w, len(grid))
+		picture = m.graphic.next != ""
+	}
 	styles := map[[2]string]string{}
-	for _, fg := range []string{white, warn, land, sea, forest, town, building, road, cyan} {
+	for _, fg := range []string{white, warn, land, sea, forest, town, building, road, cyan, violet, dim, red} {
 		for _, bg := range []string{land, sea, forest, town, building} {
 			styles[[2]string{fg, bg}] = "\033[" + colorCode(mode, fg, false) + ";" + colorCode(mode, bg, true) + "m"
 		}
@@ -164,52 +237,58 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 		for x, ch := range row {
 			a := lat - 2*float64(y-cy)*dy
 			b := lon + float64(x-cx)*dx
-			var top, bottom bool
-			if detail == nil && online == nil {
-				top, bottom = isLand(a+dy/2, b), isLand(a-dy/2, b)
-			}
-			fg, bg := sea, sea
-			if top {
-				fg = land
-			}
-			if bottom {
-				bg = land
-			}
-			if detail != nil || online != nil {
+			fg, bg := land, sea
+			if picture {
+				if ch == 0 {
+					if last != "" {
+						line.WriteString("\033[0m")
+						last = ""
+					}
+					line.WriteByte(' ')
+					continue
+				}
+			} else if online != nil || detail != nil {
 				var symbol rune
 				if online != nil {
 					fg, bg, symbol = online.tile(a, b, dx, dy, span)
 				} else {
 					fg, bg, symbol = detail.tile(a, b, dx, dy, span)
 				}
-				if ch == '◉' {
-					fg = warn
-				} else if ch != 0 {
-					fg = white
-				} else {
+				if ch == 0 {
 					ch = symbol
-					if mode == "none" && ch == ' ' {
+					if mode == "none" && (ch == ' ' || ch >= '▀' && ch <= '▟' && fg != building) {
 						ch = map[string]rune{land: ' ', forest: '░', town: '▒', building: '█', sea: '~'}[bg]
 					}
 				}
-			} else if ch == '◉' {
-				fg = warn
-			} else if ch != 0 {
+			} else if ch == 0 {
+				mask := 0
+				for i := 0; i < 4; i++ {
+					if isLand(a+(.5-float64(i/2))*dy, b+(float64(i%2)-.5)*dx/2) {
+						mask |= 1 << i
+					}
+				}
+				ch = quadrants[mask]
+				if mask == 15 {
+					if mode == "none" {
+						ch = '░'
+					} else {
+						ch = ' '
+						bg = land
+					}
+				}
+			}
+			if row[x] != 0 {
 				fg = white
-			} else if mode == "none" {
-				ch = ' '
-				if top && bottom {
-					ch = '░'
-				} else if top {
-					ch = '▀'
-				} else if bottom {
-					ch = '▄'
+				if row[x] == '◉' {
+					fg = warn
 				}
-			} else {
-				ch = '▀'
-				if fg == bg {
-					ch = ' '
+				if picture || detail == nil && online == nil || bg == building {
+					bg = sea
 				}
+			}
+			if mode == "16" && ch >= '▀' && ch <= '▟' {
+				// Match terrain foregrounds to the ANSI backgrounds in colorCode.
+				fg = map[string]string{forest: land, land: building, building: dim, sea: sea, town: town}[fg]
 			}
 			if mode != "none" {
 				style := styles[[2]string{fg, bg}]
@@ -229,6 +308,9 @@ func (m model) mapLines(now time.Time, w, h int, mode string) []string {
 	if online != nil {
 		legend = "  ◉ GPS   OpenFreeMap   © OpenMapTiles   © OpenStreetMap contributors"
 	}
+	if !gpsVisible {
+		legend = strings.Replace(legend, "◉ GPS", "g GPS", 1)
+	}
 	lines = append(lines, themes[m.themeIndex].paint(mode, dim)+fit(legend, w))
 	return lines
 }
@@ -238,4 +320,21 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// Select a round distance and show it only when the header has space.
+func mapRuler(span float64, w int) string {
+	metres := span * 1000 / float64(w)
+	unit := math.Pow10(int(math.Floor(math.Log10(12 * metres))))
+	distance := unit
+	for _, factor := range []float64{2, 5, 10} {
+		if factor*unit <= 12*metres {
+			distance = factor * unit
+		}
+	}
+	bar := "├" + strings.Repeat("─", int(math.Round(distance/metres))-1) + "┤"
+	if distance >= 1000 {
+		return fmt.Sprintf("%s %g km ", bar, distance/1000)
+	}
+	return fmt.Sprintf("%s %g m ", bar, distance)
 }

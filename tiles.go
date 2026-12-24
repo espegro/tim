@@ -68,7 +68,7 @@ func (r *raster) line(line orb.LineString, v byte) {
 			u, b := int(x+t*dx), int(y+t*dy)
 			if u >= 0 && u < tileSize && b >= 0 && b < tileSize {
 				p := &r.pixels[b*tileSize+u]
-				if *p < v {
+				if *p < v && !(v == 5 && *p == 3) {
 					*p = v
 				}
 			}
@@ -99,7 +99,7 @@ func (r *raster) polygon(poly orb.Polygon, v byte) {
 			end := smaller(tileSize, int(math.Round(xs[i])))
 			for x := maxInt(0, int(math.Round(xs[i-1]))); x < end; x++ {
 				p := &r.pixels[y*tileSize+x]
-				if *p < v {
+				if *p < v || v == 3 && *p == 5 {
 					*p = v
 				}
 			}
@@ -124,6 +124,8 @@ func category(layer, class string) byte {
 		}
 	case "transportation":
 		switch class {
+		case "rail", "transit":
+			return 10
 		case "motorway", "trunk", "primary":
 			return 9
 		case "secondary":
@@ -156,8 +158,18 @@ func (a *mosaic) draw(data []byte, x, y int) (err error) {
 		r.scale = tileSize / float64(l.Extent)
 		for _, f := range l.Features {
 			class, _ := f.Properties["class"].(string)
-			if l.Name == "place" || l.Name == "mountain_peak" {
+			if f.Properties["brunnel"] == "tunnel" {
+				continue
+			}
+			if l.Name == "place" || l.Name == "mountain_peak" || l.Name == "transportation_name" {
 				p, ok := f.Geometry.(orb.Point)
+				if l.Name == "transportation_name" {
+					kind := category("transportation", class)
+					if a.z < 13 || kind < 6 || kind > 9 {
+						continue
+					}
+					p, ok = roadAnchor(f.Geometry)
+				}
 				if !ok || p[0] < 0 || p[1] < 0 || p[0] >= float64(l.Extent) || p[1] >= float64(l.Extent) {
 					continue
 				}
@@ -188,6 +200,8 @@ func (a *mosaic) draw(data []byte, x, y int) (err error) {
 				}
 				if l.Name == "mountain_peak" {
 					rank = 7
+				} else if l.Name == "transportation_name" {
+					rank = 8
 				}
 				n := math.Exp2(float64(a.z))
 				lon := (float64(x)+p[0]/float64(l.Extent))*360/n - 180
@@ -220,4 +234,28 @@ func (a *mosaic) draw(data []byte, x, y int) (err error) {
 		copy(a.cells[start:], r.pixels[i*tileSize:(i+1)*tileSize])
 	}
 	return nil
+}
+
+// Anchor a street label halfway along its longest continuous segment.
+func roadAnchor(g orb.Geometry) (orb.Point, bool) {
+	var lines orb.MultiLineString
+	switch v := g.(type) {
+	case orb.LineString:
+		lines = orb.MultiLineString{v}
+	case orb.MultiLineString:
+		lines = v
+	}
+	var best orb.Point
+	var longest float64
+	for _, line := range lines {
+		for i := 1; i < len(line); i++ {
+			a, b := line[i-1], line[i]
+			length := math.Hypot(b[0]-a[0], b[1]-a[1])
+			if length > longest {
+				longest = length
+				best = orb.Point{(a[0] + b[0]) / 2, (a[1] + b[1]) / 2}
+			}
+		}
+	}
+	return best, longest > 0
 }

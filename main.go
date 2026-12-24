@@ -28,6 +28,7 @@ func main() {
 	geo := flag.Bool("position", false, "open Position or include coordinates in a snapshot")
 	color := flag.String("color", "auto", "auto, truecolor, 256, 16 or none")
 	mapTab := flag.Bool("map", false, "open the position map")
+	graphics := flag.String("graphics", "auto", "map display: auto, text or kitty")
 	localMap := flag.Bool("local-map", false, "open the 10 km map")
 	offline := flag.Bool("offline", false, "use only cached and built-in maps")
 	cacheMB := flag.Int("cache-mb", 64, "maximum map cache size in MiB")
@@ -35,6 +36,10 @@ func main() {
 	noHistory := flag.Bool("no-history", false, "keep statistics in memory only")
 	themeName := flag.String("theme", savedTheme(), "classic, amber, aurora or dusk")
 	flag.Parse()
+	if *graphics != "auto" && *graphics != "text" && *graphics != "kitty" {
+		fmt.Fprintln(os.Stderr, "--graphics must be auto, text or kitty")
+		os.Exit(2)
+	}
 	selected := themeIndex(*themeName)
 	if selected < 0 {
 		fmt.Fprintln(os.Stderr, "Unknown theme. Choose classic, amber, aurora or dusk.")
@@ -106,6 +111,10 @@ func main() {
 		dir = ""
 	}
 	m := model{colors: *color, stats: openStats(dir, started)}
+	if interactive && *color != "none" && (*graphics == "kitty" || *graphics == "auto" && kittyTerminal()) {
+		m.graphic = &mapGraphic{}
+		defer func() { fmt.Print(m.graphic.clear()) }()
+	}
 	m.themeIndex = selected
 	m.localClock = *localClock
 	defer m.stats.close()
@@ -197,9 +206,16 @@ func main() {
 					}
 					lastMap = now
 				}
+				if m.graphic != nil {
+					m.graphic.next = ""
+				}
 				frame := m.view(now, w, h, m.tab, true)
-				if frame != previous {
-					fmt.Print("\033[H", frame)
+				if frame != previous || (m.graphic != nil && m.graphic.next != m.graphic.current) {
+					output := "\033[H" + frame
+					if m.graphic != nil {
+						output = m.graphic.update(output)
+					}
+					fmt.Print(output)
 					previous = frame
 				}
 			}

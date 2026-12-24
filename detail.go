@@ -82,27 +82,30 @@ func sample(cells []byte, stride int, x0, x1, y0, y1, span float64) (string, str
 	x1 = math.Max(x1, x0+1)
 	y1 = math.Max(y1, y0+1)
 	var area [5]int
-	var masks [10]rune
+	var masks [11]rune
+	var quarters [4][5]int
 	dots := [4][2]rune{{1, 8}, {2, 16}, {4, 32}, {64, 128}}
 	for y := int(y0); y < int(y1) && y < len(cells)/stride; y++ {
 		if y < 0 {
 			continue
 		}
 		row := cells[y*stride : (y+1)*stride]
-		iy := smaller(3, int((float64(y)-y0+1)*4/(y1-y0)))
+		iy := smaller(3, maxInt(0, int((float64(y)-y0+.5)*4/(y1-y0))))
 		for x := int(x0); x < int(x1) && x < stride; x++ {
 			if x < 0 {
 				continue
 			}
 			v := row[x]
+			ix := smaller(1, maxInt(0, int((float64(x)-x0+.5)*2/(x1-x0))))
 			if v < 5 {
 				area[v]++
+				quarters[iy/2*2+ix][v]++
 				continue
 			}
-			if v == 8 && span > 30 || v == 6 && span > 3 {
+			if v == 6 && span > 3 || v == 7 && span > 30 {
 				continue
 			}
-			ix := smaller(1, int((float64(x)-x0+1)*2/(x1-x0)))
+
 			masks[v] |= dots[iy][ix]
 		}
 	}
@@ -112,16 +115,46 @@ func sample(cells []byte, stride int, x0, x1, y0, y1, span float64) (string, str
 			idx = i
 		}
 	}
-	bg := []string{land, forest, town, sea, building}[idx]
-	if area[4] > 0 && span <= 1 {
-		bg = building
+	terrain := [...]string{land, forest, town, sea, building}
+	bg := terrain[idx]
+	if masks[10] != 0 {
+		return violet, bg, 0x2800 + masks[10]
 	}
 	roads := masks[6] | masks[7] | masks[8] | masks[9]
 	if roads != 0 {
-		return road, bg, 0x2800 + roads
+		fg := road
+		if masks[9] != 0 {
+			fg = red
+		} else if masks[7]|masks[8] == 0 {
+			fg = dim
+		}
+		return fg, bg, 0x2800 + roads
 	}
 	if masks[5] != 0 {
 		return cyan, bg, 0x2800 + masks[5]
+	}
+	// Use the second terrain color for boundaries and small footprints.
+	var mask [5]int
+	second := idx
+	for q, counts := range quarters {
+		v := idx
+		for i, n := range counts {
+			if n > counts[v] {
+				v = i
+			}
+		}
+		if counts[4] > 0 && span <= 1 {
+			v = 4
+		}
+		if v != idx {
+			mask[v] |= 1 << q
+			if area[v] > area[second] || second == idx || v == 4 {
+				second = v
+			}
+		}
+	}
+	if mask[second] != 0 {
+		return terrain[second], bg, quadrants[mask[second]]
 	}
 	return bg, bg, ' '
 }

@@ -231,8 +231,9 @@ func (l *mapLoader) update(m *model, now time.Time, w, h int) {
 	var r region
 	f := m.fix
 	if m.tab == 4 && !m.help && f.Mode >= 2 && f.Lat != nil && f.Lon != nil && now.Sub(m.fixAt) < 5*time.Second && w >= 72 && h >= 21 {
-		w = smaller(w, 124)
-		r = visible(*f.Lat, *f.Lon, mapSpans[m.zoom+2], w, smaller(h-6, w/2))
+		w = smaller(w, mapColumns)
+		lat, lon := m.mapPosition()
+		r = visible(lat, lon, mapSpans[m.zoom+2], w, smaller(h-6, w/2))
 	}
 	if l.current == r && (l.result != nil || now.Before(l.retry) || r.z == 0) {
 		return

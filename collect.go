@@ -118,6 +118,7 @@ func watch(ch chan<- report) {
 }
 
 type model struct {
+	graphic                    *mapGraphic
 	themeUnsaved, clockUnsaved bool
 	stats                      *statistics
 	tiles                      *mosaic
