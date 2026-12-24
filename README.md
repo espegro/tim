@@ -243,7 +243,7 @@ reported by GPSD. ECEF gives Earth-centered, Earth-fixed coordinates in meters.
 A dash means the measurement is unavailable. A 2D fix hides altitude and
 ECEF data. Position expires five seconds after the last fix report.
 
-The height graph shows deviations from the mean sea level height averaged
+The two-row height graph shows deviations from the mean sea level height averaged
 over the visible samples, up to 120 fixes. Standard deviation and peak-to-peak
 range describe the same window. Estimated errors come from GPSD. Even a
 stationary receiver can report changing positions, speed and track.
@@ -269,6 +269,9 @@ Elevation and azimuth are in degrees. The signal bar reaches full width at
 PPS offset is the system timestamp minus the GPSD reference timestamp at the
 pulse. A positive value means the system clock is ahead. The graph scales
 symmetrically around zero using the largest visible absolute offset.
+The PPS and height graphs use two rows with zero at the seam. Read the
+top edge of each bar from left to right. A dot marks the lowest level.
+Each column represents one sample, with the newest on the right.
 Mean, population standard deviation and peak-to-peak range use up to 120
 recent offsets in memory. After a three-second gap TIM hides these statistics
 and starts a new sample window with the next pulse.

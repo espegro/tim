@@ -329,3 +329,37 @@ func TestLightDistance(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestTwoRowSpark(t *testing.T) {
+	samples := []int64{1000, -8, -4, -1, 0, 1, 4, 8}
+	want := [2]string{"    ▁▄█", "·▄▇████"}
+	if got := spark(samples, 7); got != want {
+		t.Fatalf("visible range: %q", got)
+	}
+	if got := spark([]int64{0, 0}, 2); got != [2]string{"  ", "██"} {
+		t.Fatalf("zero: %q", got)
+	}
+	now := time.Now()
+	m := model{ok: true, pulseAt: now, history: samples[1:], ptp: ptp{rms: "22", max: "50", delay: "993"}, colors: "none"}
+	for _, h := range []int{21, 24, 29} {
+		frame := m.view(now, 72, h, 0, true)
+		for _, v := range []string{want[0], want[1], "[1 Overview]", "q Quit"} {
+			if !strings.Contains(frame, v) {
+				t.Fatalf("height %d missing %q", h, v)
+			}
+		}
+		if h >= 24 && !strings.Contains(frame, "Reference time") {
+			t.Fatal("lost reference time")
+		}
+	}
+	lat, lon := 0., 0.
+	m.fixAt = now
+	m.fix = report{Mode: 3, position: position{Lat: &lat, Lon: &lon}}
+	m.heights = []int64{-8, -4, -1, 0, 1, 4, 8}
+	frame := m.view(now, 72, 21, 3, true)
+	for _, v := range []string{want[0], want[1], "Peak-to-peak", "[4 Position]"} {
+		if !strings.Contains(frame, v) {
+			t.Fatalf("position missing %q", v)
+		}
+	}
+}

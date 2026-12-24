@@ -79,24 +79,28 @@ func withLightDistance(line string, ns int64, width int) string {
 	return extended
 }
 
-func spark(a []int64, width int) string {
+// The seam between the rows is zero. Keep even the lowest sample
+// visible so it cannot be mistaken for missing history.
+func spark(a []int64, width int) [2]string {
 	if len(a) > width {
 		a = a[len(a)-width:]
 	}
-	var peak int64 = 1
+	peak := 1.0
 	for _, v := range a {
-		if v < 0 {
-			v = -v
-		}
-		if v > peak {
-			peak = v
+		peak = math.Max(peak, math.Abs(float64(v)))
+	}
+	blocks := []rune(" ▁▂▃▄▅▆▇█")
+	var top, bottom strings.Builder
+	for _, v := range a {
+		level := 8 + int(math.Round(8*float64(v)/peak))
+		top.WriteRune(blocks[maxInt(0, level-8)])
+		if level == 0 {
+			bottom.WriteRune('·')
+		} else {
+			bottom.WriteRune(blocks[smaller(8, level)])
 		}
 	}
-	var b strings.Builder
-	for _, v := range a {
-		b.WriteRune([]rune("▁▂▃▄▅▆▇█")[int(3.5+3.5*float64(v)/float64(peak)+0.5)])
-	}
-	return b.String()
+	return [2]string{top.String(), bottom.String()}
 }
 
 // The first two columns of chronyc sources are mode and selection state.
@@ -264,7 +268,9 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 				offset := m.pulse.offset()
 				line := fmt.Sprintf("  PPS  /  system − reference  %+d ns  ·  %d pulses", offset, smaller(w-4, len(m.history)))
 				add(cyan, withLightDistance(line, offset, w))
-				add(green, "  "+spark(m.history, w-4))
+				for _, row := range spark(m.history, w-4) {
+					add(green, "  "+row)
+				}
 			} else {
 				add(warn, "  PPS  /  no recent pulse from GPSD")
 			}

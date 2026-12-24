@@ -82,7 +82,9 @@ func (m model) showPosition(now time.Time, w int, add func(string, string), pair
 			deviations[i] = v - int64(math.Round(mean))
 		}
 		add(cyan, fmt.Sprintf("  MSL HEIGHT  /  %d fixes    Mean %.2f m    Std dev %.2f m", len(samples), mean/1000, sd/1000))
-		add(green, "  "+spark(deviations, w-4))
+		for _, row := range spark(deviations, w-4) {
+			add(green, "  "+row)
+		}
 		add(dim, fmt.Sprintf("  Relative to mean   ·   Peak-to-peak %.2f m", span/1000))
 	}
 }
