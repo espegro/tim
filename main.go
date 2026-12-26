@@ -96,7 +96,8 @@ func main() {
 	gps := make(chan report, 8)
 	go gpsStream(gps)
 	rf := make(chan radio)
-	go radioStream(rf)
+	accuracy := make(chan timeAccuracy)
+	go rawStream(rf, accuracy)
 	ntp := poll(2*time.Second, func() string { return command("chronyc", "-c", "-n", "tracking") })
 	type sourceReport struct{ text, csv string }
 	src := poll(8*time.Second, func() sourceReport {
@@ -146,6 +147,7 @@ func main() {
 		case result := <-loader.result:
 			loader.finish(&m, result)
 			lastMap = time.Time{}
+		case m.accuracy = <-accuracy:
 		case m.rf = <-rf:
 			m.stats.active.Jam.push(float64(m.rf.indicator))
 			m.stats.active.End = m.rf.at.Unix()

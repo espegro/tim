@@ -8,9 +8,9 @@ import (
 
 // GPSD omits unavailable fields. Zero is a valid measurement.
 type position struct {
-	Lat, Lon, AltMSL, AltHAE, GeoidSep *float64
-	Eph, Epv, Speed, Track, Climb      *float64
-	Ecefx, Ecefy, Ecefz                *float64
+	Lat, Lon, AltMSL, AltHAE, GeoidSep    *float64
+	Eph, Epv, Speed, Track, Climb, MagVar *float64
+	Ecefx, Ecefy, Ecefz                   *float64
 }
 
 func dms(degrees float64, positive, negative string) string {
@@ -74,6 +74,7 @@ func (m model) showPosition(now time.Time, w int, add func(string, string), pair
 	pair(white, measurement("Ground speed", f.Speed, "%.2f m/s"), measurement("X", f.Ecefx, "%.2f m"))
 	pair(white, measurement("True track", f.Track, "%.1f°"), measurement("Y", f.Ecefy, "%.2f m"))
 	pair(white, measurement("Climb", f.Climb, "%+.2f m/s"), measurement("Z", f.Ecefz, "%.2f m"))
+	pair(white, measurement("Mag. variation", f.MagVar, "%+.1f°"), "")
 	if len(m.heights) > 1 && f.Mode == 3 {
 		samples := m.heights[len(m.heights)-smaller(w-4, len(m.heights)):]
 		mean, sd, span := stability(samples)

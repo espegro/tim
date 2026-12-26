@@ -227,6 +227,9 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 			right[0] = "No recent fix"
 			if now.Sub(m.fixAt) < 5*time.Second && m.fix.Mode >= 2 {
 				right[0] = fmt.Sprintf("Fix           %dD", m.fix.Mode)
+				if m.fix.LeapSeconds != nil {
+					right[0] += fmt.Sprintf("  GPS−UTC %d s", *m.fix.LeapSeconds)
+				}
 				if t, err := time.Parse(time.RFC3339Nano, m.fix.Time); err == nil {
 					right[1] = "GNSS time     " + t.UTC().Format("15:04:05 UTC")
 				}
@@ -234,7 +237,10 @@ func (m model) view(now time.Time, w, h, page int, ansi bool) string {
 			if now.Sub(m.skyAt) < 6*time.Second {
 				right[2] = fmt.Sprintf("Satellites    %d / %d used", m.sky.USat, m.sky.NSat)
 				right[3] = fmt.Sprintf("HDOP / VDOP   %.2f / %.2f", m.sky.HDOP, m.sky.VDOP)
-				right[4] = fmt.Sprintf("TDOP          %.2f", m.sky.TDOP)
+				right[4] = fmt.Sprintf("TDOP  %.2f", m.sky.TDOP)
+			}
+			if m.accuracy.fresh(now) {
+				right[4] = fmt.Sprintf("%-15stAcc %d ns", right[4], m.accuracy.ns)
 			}
 			right[5] = "PPS           missing"
 			if pulse {

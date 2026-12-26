@@ -81,6 +81,7 @@ type report struct {
 	Satellites                   []satellite
 	Class, Time, Device          string
 	Mode, NSat, USat             int
+	LeapSeconds                  *int
 	PDOP, GDOP, HDOP, VDOP, TDOP float64
 	RealSec                      int64 `json:"real_sec"`
 	RealNS                       int64 `json:"real_nsec"`
@@ -126,6 +127,9 @@ type model struct {
 	colors                     string
 	heights                    []int64
 	rf                         radio
+	accuracy                   timeAccuracy
+	toff                       report
+	toffAt                     time.Time
 	navigation
 	ntp                   tracking
 	ok                    bool
@@ -143,6 +147,10 @@ func (m *model) update(r report, now time.Time) {
 		m.fix, m.fixAt = r, now
 	case "SKY":
 		m.sky, m.skyAt = r, now
+	case "TOFF":
+		if r.ClockSec != 0 && r.RealSec != 0 {
+			m.toff, m.toffAt = r, now
+		}
 	case "PPS":
 		if r.RealSec == 0 || r.ClockSec == 0 || r.RealSec == m.pulse.RealSec {
 			return

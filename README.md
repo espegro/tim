@@ -252,9 +252,21 @@ stationary receiver can report changing positions, speed and track.
 
 TIM reads two local GPSD streams on 127.0.0.1 port 2947. The JSON stream
 provides fixes, satellite observations and pulse timestamps. The raw stream
-provides the u-blox receiver's single-block UBX-MON-RF messages. TIM checks
+provides u-blox UBX-NAV-PVT and single-block UBX-MON-RF messages. TIM checks
 the packet checksum before displaying a reading. No root access, web service
 or direct serial access is required.
+
+Overview shows the GPS−UTC offset in seconds and the receiver's estimate
+of time accuracy (tAcc) in nanoseconds. TIM requires valid, fully resolved
+UTC in NAV-PVT. Signals also shows how far light travels in that interval.
+The estimate describes the receiver and cannot establish system clock accuracy.
+
+Signals shows the signed GPSD TOFF value in milliseconds (system timestamp
+minus serial reference time). Both receiver latency and system clock error
+contribute to this value. TIM keeps it separate from PPS statistics.
+TOFF and tAcc expire after five seconds. The Health column shows the GPSD
+satellite health flag as OK, Bad or — (unknown). A healthy satellite may
+still be unused. Position shows magnetic variation in degrees when available.
 
 The receiver normally reports RF data every ten seconds. TIM hides readings
 after 25 seconds. Jamming status comes from the receiver. The 0–255 indicator
