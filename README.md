@@ -2,8 +2,10 @@
 
 TIM is a standalone Linux terminal monitor for GNSS, PPS, Chrony and PTP.
 Check which clock source is active, follow PPS jitter and see how satellite
-reception changes over time. These screenshots show live measurements from
-a Raspberry Pi 5 running as a stratum 1 time server.
+reception changes over time. The timing screenshots show live measurements
+from a Raspberry Pi 5 running as a stratum 1 time server. Hostnames, network
+addresses and receiver coordinates are anonymized. The Aurora map uses
+Copenhagen as an example location.
 
 ![TIM overview with UTC clock, PPS offsets, GNSS fix, PTP status and Chrony sources](docs/overview.png)
 
@@ -18,9 +20,9 @@ Select a screenshot to see it at full size. Press `t` in TIM to cycle through th
 | --- | --- |
 | [![UTC clock and timing status in Amber](docs/overview-amber.png)](docs/overview-amber.png) | [![Chrony source selection and offsets in Dusk](docs/sources-dusk.png)](docs/sources-dusk.png) |
 | **Signals · Classic** | **Position · Amber** |
-| [![Satellite signal strength, RF interference and PPS jitter](docs/signals.png)](docs/signals.png) | [![GNSS coordinates, altitude and error estimates](docs/position-amber.png)](docs/position-amber.png) |
+| [![Satellite health, receiver time accuracy, serial offset and PPS jitter](docs/signals.png)](docs/signals.png) | [![Altitude, magnetic variation and position uncertainty in Amber](docs/position-amber.png)](docs/position-amber.png) |
 | **Map · Aurora** | **Statistics · Dusk** |
-| [![Local map centered on the GPS fix](docs/map-aurora.png)](docs/map-aurora.png) | [![Position scatter, clock stability and PPS statistics](docs/stats-dusk.png)](docs/stats-dusk.png) |
+| [![Regional map centered on Copenhagen](docs/map-aurora.png)](docs/map-aurora.png) | [![Position scatter, clock stability and PPS statistics](docs/stats-dusk.png)](docs/stats-dusk.png) |
 
 ## Quick start
 
